@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cổng Thanh Toán Key - NetLimiter</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #12141c; color: #e8ebf4;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 680px; background: #1c1f2b; border: 1px solid #32374d;
+      border-radius: 14px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #ffb84d; text-align: center; }
+    .sub { text-align: center; color: #98a0b8; font-size: 14px; margin-bottom: 18px; }
+    .info-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
+      background: #252938; border: 1px solid #383e57; border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 16px; font-size: 14px;
+    }
+    .badge { color: #3ddc84; font-weight: 700; font-family: Consolas, monospace; }
+    .price-strike { text-decoration: line-through; color: #ff5c6c; margin-right: 6px; }
+    .player-wrap {
+      position: relative; width: 100%; aspect-ratio: 16/9; background: #000;
+      border-radius: 10px; overflow: hidden; border: 1px solid #383e57;
+    }
+    #player { width: 100%; height: 100%; }
+    .shield {
+      position: absolute; inset: 0; z-index: 3; background: transparent;
+      display: none; cursor: not-allowed;
+    }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(15,17,24,0.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 5;
+    }
+    .btn {
+      border: none; border-radius: 8px; padding: 12px 22px; font-size: 15px;
+      font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn-green { background: #3ddc84; color: #111; }
+    .btn-green:hover { background: #52e895; }
+    .btn-blue { background: #5aa2ff; color: #111; }
+    .controls-bar {
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      margin-top: 10px; font-size: 13px; color: #98a0b8;
+    }
+    .controls-bar input[type="range"] { accent-color: #3ddc84; cursor: pointer; }
+    .progress-box { margin-top: 12px; }
+    .progress-track {
+      width: 100%; height: 14px; background: #252938; border-radius: 999px;
+      overflow: hidden; border: 1px solid #383e57;
+    }
+    .progress-fill {
+      width: 0%; height: 100%; background: linear-gradient(90deg, #5aa2ff, #3ddc84);
+      transition: width 0.25s;
+    }
+    .status-row {
+      display: flex; justify-content: space-between; margin-top: 8px; font-size: 14px;
+    }
+    .troll-msg { color: #ff5c6c; font-weight: 600; min-height: 20px; margin-top: 8px; text-align: center; }
+    .result-box {
+      display: none; margin-top: 18px; background: #14281f; border: 1px solid #3ddc84;
+      border-radius: 10px; padding: 16px; text-align: center;
+    }
+    .key-display {
+      font-family: Consolas, monospace; font-size: 22px; font-weight: 700;
+      color: #3ddc84; background: #0f131a; padding: 10px 14px; border-radius: 8px;
+      margin: 10px 0; letter-spacing: 1px; word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🛒 CỔNG THANH TOÁN BẢN QUYỀN (0Đ)</h1>
+    <div class="sub">Miễn phí tiền mặt — thanh toán bằng cách xem nghiêm túc (không chuyển tab / không Alt-Tab)!</div>
+
+    <div class="info-bar">
+      <div>Mã máy (HWID): <span id="lblHwid" class="badge">...</span></div>
+      <div>Gói chọn: <span id="lblPlan" class="badge">...</span></div>
+    </div>
+
+    <div id="missingBox" style="display:none; text-align:center; padding:30px 10px; color:#ff5c6c; font-weight:600;">
+      ⚠️ Không tìm thấy Mã Máy (HWID) trên đường dẫn!<br/>
+      Vui lòng bấm nút <b>Mua Key</b> từ bên trong phần mềm <code>net_limiter</code>.
+    </div>
+
+    <div id="mainContent">
+      <div class="player-wrap">
+        <div id="player"></div>
+        <!-- Lớp khiên chặn bấm Pause / tua trên khung YouTube -->
+        <div id="antiClickShield" class="shield" title="Không được tua hoặc bấm vào video!"></div>
+        <div id="startOverlay" class="overlay">
+          <div id="overlayTitle" style="font-size:18px; font-weight:700; margin-bottom:10px; color:#ffb84d;">
+            🎁 Đang chờ xác nhận thanh toán...
+          </div>
+          <div id="overlayDesc" style="font-size:14px; color:#c8cde0; margin-bottom:16px; max-width:460px;"></div>
+          <button id="startBtn" class="btn btn-green" onclick="startRickroll()">▶ BẮT ĐẦU THANH TOÁN NGAY</button>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <span>🔊 Âm lượng:</span>
+        <input id="volSlider" type="range" min="10" max="100" value="75" oninput="changeVolume(this.value)" />
+        <span id="lblVol">75%</span>
+      </div>
+
+      <div class="progress-box">
+        <div class="progress-track"><div id="progFill" class="progress-fill"></div></div>
+        <div class="status-row">
+          <span id="lblTimer">Đã xem: 0s / 120s</span>
+          <span id="lblPercent">0%</span>
+        </div>
+        <div id="trollMsg" class="troll-msg"></div>
+      </div>
+
+      <div id="resultBox" class="result-box">
+        <div style="font-size:17px; font-weight:700; color:#3ddc84;">
+          🎉 THANH TOÁN THÀNH CÔNG! ĐÂY LÀ KEY CỦA BẠN:
+        </div>
+        <div id="finalKey" class="key-display"></div>
+        <button class="btn btn-blue" onclick="copyKey()">📋 COPY KEY DÁN VÀO APP</button>
+        <div id="copyStatus" style="font-size:13px; color:#98a0b8; margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SECRET_SALT = "CON_GA_CON_2026";
+    const VIDEO_ID = "dQw4w9WgXcQ";
+
+    const params = new URLSearchParams(window.location.search);
+    const hwid = (params.get("hwid") || "").trim().toUpperCase();
+    const plan = (params.get("plan") || "7d").toLowerCase() === "30d" ? "30d" : "7d";
+
+    const is30d = plan === "30d";
+    const durToken = is30d ? "30D" : "7D";
+    let requiredSec = is30d ? 210 : 60;
+
+    document.getElementById("lblHwid").textContent = hwid || "CHƯA CÓ";
+    document.getElementById("lblPlan").innerHTML = is30d
+      ? '<span class="price-strike">50.000đ</span> 0đ (30 Ngày)'
+      : '<span class="price-strike">15.000đ</span> 0đ (7 Ngày)';
+
+    document.getElementById("overlayDesc").textContent = is30d
+      ? "Gói 30 Ngày: Hãy xem hết trọn vẹn siêu phẩm này (không chuyển tab, không Alt-Tab) để nhận Key tự động!"
+      : "Gói 7 Ngày: Hãy nghe đủ 1 phút (không chuyển tab, không Alt-Tab) để hệ thống tự nhả Key cho máy của bạn!";
+
+    if (!hwid) {
+      document.getElementById("missingBox").style.display = "block";
+      document.getElementById("mainContent").style.display = "none";
+    }
+
+    function sha256Pure(ascii) {
+      function rightRotate(v, amount) { return (v >>> amount) | (v << (32 - amount)); }
+      const mathPow = Math.pow, maxWord = mathPow(2, 32), lengthProperty = "length";
+      let i, j, result = "", words = [], asciiBitLength = ascii[lengthProperty] * 8;
+      const hash = sha256Pure.h = sha256Pure.h || [];
+      const k = sha256Pure.k = sha256Pure.k || [];
+      let primeCounter = k[lengthProperty], isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += "\x80";
+      while (ascii[lengthProperty] % 64 - 56) ascii += "\x00";
+      for (i = 0; i < ascii[lengthProperty]; i++) {
+        j = ascii.charCodeAt(i);
+        if (j >> 8) return "";
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words[lengthProperty]] = (asciiBitLength / maxWord) | 0;
+      words[words[lengthProperty]] = asciiBitLength;
+      for (j = 0; j < words[lengthProperty];) {
+        const w = words.slice(j, j += 16), oldHash = hash.slice(0);
+        for (i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & hash[5]) ^ (~e & hash[6])) + k[i]
+            + (w[i] = i < 16 ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash.unshift((temp1 + temp2) | 0); hash[4] = (hash[4] + temp1) | 0; hash.length = 8;
+        }
+        for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += (b < 16 ? "0" : "") + b.toString(16);
+        }
+      }
+      return result.toUpperCase();
+    }
+
+    function generateTimedKey() {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      const tag = chars[Math.floor(Math.random() * chars.length)] + chars[Math.floor(Math.random() * chars.length)];
+      const raw = `${hwid}::${durToken}::${tag}::${SECRET_SALT}::TIMED`;
+      const sig = sha256Pure(unescape(encodeURIComponent(raw))).slice(0, 8);
+      return `VIP-${durToken}-${tag}-${sig}`;
+    }
+
+    let player = null, timerId = null, watchedSec = 0, lastValidTime = 0;
+    let started = false, unlocked = false;
+
+    const tagScript = document.createElement("script");
+    tagScript.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tagScript);
+
+    window.onYouTubeIframeAPIReady = function () {
+      if (!hwid) return;
+      player = new YT.Player("player", {
+        videoId: VIDEO_ID,
+        playerVars: { rel: 0, modestbranding: 1, controls: 0, disablekb: 1, playsinline: 1 },
+        events: {
+          onReady: () => {
+            const d = player.getDuration();
+            if (is30d && d > 60) requiredSec = Math.floor(d - 2);
+            updateProgressUI();
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.ENDED && watchedSec >= requiredSec - 5) {
+              unlockKey();
+            }
+          }
+        }
+      });
+    };
+
+    function changeVolume(val) {
+      document.getElementById("lblVol").textContent = val + "%";
+      if (player && player.setVolume) {
+        player.unMute();
+        player.setVolume(Number(val));
+      }
+    }
+
+    function startRickroll() {
+      started = true;
+      document.getElementById("startOverlay").style.display = "none";
+      document.getElementById("antiClickShield").style.display = "block";
+      setTroll("🎵 Đang nghe... Đừng chuyển tab hay Alt-Tab ra cửa sổ khác nhé!");
+      if (player && player.playVideo) {
+        player.unMute();
+        player.setVolume(Number(document.getElementById("volSlider").value));
+        player.playVideo();
+      }
+      if (!timerId) timerId = setInterval(tickCheck, 200);
+    }
+
+    function pauseForFocusLoss(reason) {
+      if (!started || unlocked) return;
+      if (player && player.pauseVideo) {
+        try { player.pauseVideo(); } catch (e) {}
+      }
+      document.getElementById("antiClickShield").style.display = "none";
+      document.getElementById("overlayTitle").textContent = "🚨 ĐÃ TẠM DỪNG VIDEO!";
+      document.getElementById("overlayDesc").textContent = reason;
+      document.getElementById("startBtn").textContent = "▶ BẤM ĐỂ TIẾP TỤC NGHE";
+      document.getElementById("startOverlay").style.display = "flex";
+      setTroll("⏸ Không tính giờ khi bạn rời khỏi cửa sổ này!");
+    }
+
+    // 1. Chống chuyển tab trình duyệt / thu nhỏ trình duyệt
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        pauseForFocusLoss("Bắt quả tang bạn vừa chuyển tab hoặc thu nhỏ trình duyệt! Hãy ở lại trang này để xem tiếp.");
+      }
+    });
+
+    // 2. Chống chuyển cửa sổ ứng dụng khác (Alt-Tab / click app khác)
+    window.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (!started || unlocked) return;
+        if (document.hidden || !document.hasFocus()) {
+          pauseForFocusLoss("Bắt quả tang bạn vừa Alt-Tab hoặc chuyển sang cửa sổ khác! Quay lại bấm tiếp tục để tính giờ.");
+        }
+      }, 80);
+    });
+
+    function tickCheck() {
+      if (unlocked || !started || !player || !player.getPlayerState) return;
+
+      // Kiểm tra liên tục xem cửa sổ có đang mất focus không
+      if (document.hidden || !document.hasFocus()) {
+        pauseForFocusLoss("Bạn đang không ở cửa sổ này! Hãy quay lại và bấm Tiếp tục để xem tiếp.");
+        return;
+      }
+
+      const d = player.getDuration();
+      if (is30d && d > 60) requiredSec = Math.floor(d - 2);
+
+      const state = player.getPlayerState();
+      if (state === YT.PlayerState.PLAYING) {
+        if (player.getPlaybackRate && player.getPlaybackRate() > 1.05) {
+          player.setPlaybackRate(1);
+          setTroll("🚫 Đừng hòng chỉnh tốc độ x2 nhé bạn hiền! :)))");
+        }
+        const curr = player.getCurrentTime();
+        if (curr - lastValidTime > 2.0) {
+          player.seekTo(lastValidTime, true);
+          setTroll("🚨 Bắt quả tang tua nhanh nha! Nghe cho đàng hoàng đi bạn ơi 😂");
+          return;
+        }
+        if (curr > lastValidTime) {
+          watchedSec += Math.min(curr - lastValidTime, 0.5);
+          lastValidTime = curr;
+        } else if (curr < lastValidTime) {
+          lastValidTime = curr;
+        }
+        updateProgressUI();
+        if (watchedSec >= requiredSec) unlockKey();
+      }
+    }
+
+    function setTroll(msg) {
+      document.getElementById("trollMsg").textContent = msg;
+    }
+
+    function updateProgressUI() {
+      const wInt = Math.min(Math.floor(watchedSec), requiredSec);
+      const pct = Math.min(100, Math.floor((watchedSec / requiredSec) * 100));
+      document.getElementById("progFill").style.width = pct + "%";
+      document.getElementById("lblTimer").textContent = `Đã nghe: ${wInt}s / ${requiredSec}s`;
+      document.getElementById("lblPercent").textContent = pct + "%";
+    }
+
+    function unlockKey() {
+      if (unlocked) return;
+      unlocked = true;
+      clearInterval(timerId);
+      watchedSec = requiredSec;
+      updateProgressUI();
+      document.getElementById("antiClickShield").style.display = "none";
+      setTroll("🎵 Thanh toán thành công! Giờ bạn có thể Alt-Tab về phần mềm để dán Key.");
+      const key = generateTimedKey();
+      document.getElementById("finalKey").textContent = key;
+      document.getElementById("resultBox").style.display = "block";
+    }
+
+    function copyKey() {
+      const k = document.getElementById("finalKey").textContent;
+      navigator.clipboard.writeText(k).then(() => {
+        document.getElementById("copyStatus").textContent = "✓ Đã Copy! Giờ dán lại vào phần mềm là dùng được ngay.";
+      });
+    }
+  </script>
+</body>
+</html>
