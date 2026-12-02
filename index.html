@@ -28,8 +28,12 @@
       border-radius: 10px; overflow: hidden; border: 1px solid #383e57;
     }
     #player { width: 100%; height: 100%; }
+    .shield {
+      position: absolute; inset: 0; z-index: 3; background: transparent;
+      display: none; cursor: not-allowed;
+    }
     .overlay {
-      position: absolute; inset: 0; background: rgba(15,17,24,0.88);
+      position: absolute; inset: 0; background: rgba(15,17,24,0.92);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 20px; z-index: 5;
     }
@@ -40,7 +44,12 @@
     .btn-green { background: #3ddc84; color: #111; }
     .btn-green:hover { background: #52e895; }
     .btn-blue { background: #5aa2ff; color: #111; }
-    .progress-box { margin-top: 16px; }
+    .controls-bar {
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      margin-top: 10px; font-size: 13px; color: #98a0b8;
+    }
+    .controls-bar input[type="range"] { accent-color: #3ddc84; cursor: pointer; }
+    .progress-box { margin-top: 12px; }
     .progress-track {
       width: 100%; height: 14px; background: #252938; border-radius: 999px;
       overflow: hidden; border: 1px solid #383e57;
@@ -67,7 +76,7 @@
 <body>
   <div class="card">
     <h1>🛒 CỔNG THANH TOÁN BẢN QUYỀN (0Đ)</h1>
-    <div class="sub">Hôm nay Admin vui tính nên miễn phí tiền mặt — thanh toán bằng cách thưởng thức âm nhạc!</div>
+    <div class="sub">Miễn phí tiền mặt — thanh toán bằng cách xem nghiêm túc (không chuyển tab / không Alt-Tab)!</div>
 
     <div class="info-bar">
       <div>Mã máy (HWID): <span id="lblHwid" class="badge">...</span></div>
@@ -76,19 +85,27 @@
 
     <div id="missingBox" style="display:none; text-align:center; padding:30px 10px; color:#ff5c6c; font-weight:600;">
       ⚠️ Không tìm thấy Mã Máy (HWID) trên đường dẫn!<br/>
-      Vui lòng bấm nút <b>Mua Key</b> từ bên trong phần mềm <code>net_limiter_mouse.exe</code>.
+      Vui lòng bấm nút <b>Mua Key</b> từ bên trong phần mềm <code>net_limiter</code>.
     </div>
 
     <div id="mainContent">
       <div class="player-wrap">
         <div id="player"></div>
+        <!-- Lớp khiên chặn bấm Pause / tua trên khung YouTube -->
+        <div id="antiClickShield" class="shield" title="Không được tua hoặc bấm vào video!"></div>
         <div id="startOverlay" class="overlay">
-          <div style="font-size:18px; font-weight:700; margin-bottom:10px; color:#ffb84d;">
+          <div id="overlayTitle" style="font-size:18px; font-weight:700; margin-bottom:10px; color:#ffb84d;">
             🎁 Đang chờ xác nhận thanh toán...
           </div>
-          <div id="overlayDesc" style="font-size:14px; color:#c8cde0; margin-bottom:16px; max-width:440px;"></div>
-          <button class="btn btn-green" onclick="startRickroll()">▶ BẮT ĐẦU THANH TOÁN NGAY</button>
+          <div id="overlayDesc" style="font-size:14px; color:#c8cde0; margin-bottom:16px; max-width:460px;"></div>
+          <button id="startBtn" class="btn btn-green" onclick="startRickroll()">▶ BẮT ĐẦU THANH TOÁN NGAY</button>
         </div>
+      </div>
+
+      <div class="controls-bar">
+        <span>🔊 Âm lượng:</span>
+        <input id="volSlider" type="range" min="10" max="100" value="75" oninput="changeVolume(this.value)" />
+        <span id="lblVol">75%</span>
       </div>
 
       <div class="progress-box">
@@ -121,7 +138,7 @@
 
     const is30d = plan === "30d";
     const durToken = is30d ? "30D" : "7D";
-    let requiredSec = is30d ? 210 : 120; // 7 ngày = 2 phút (120s), 30 ngày = hết video (~210s)
+    let requiredSec = is30d ? 210 : 120;
 
     document.getElementById("lblHwid").textContent = hwid || "CHƯA CÓ";
     document.getElementById("lblPlan").innerHTML = is30d
@@ -129,15 +146,14 @@
       : '<span class="price-strike">15.000đ</span> 0đ (7 Ngày)';
 
     document.getElementById("overlayDesc").textContent = is30d
-      ? "Gói 30 Ngày: Hãy xem hết trọn vẹn siêu phẩm này (không tua nhanh) để nhận Key tự động!"
-      : "Gói 7 Ngày: Hãy nghe đủ 2 phút (không tua nhanh) để hệ thống tự nhả Key cho máy của bạn!";
+      ? "Gói 30 Ngày: Hãy xem hết trọn vẹn siêu phẩm này (không chuyển tab, không Alt-Tab) để nhận Key tự động!"
+      : "Gói 7 Ngày: Hãy nghe đủ 2 phút (không chuyển tab, không Alt-Tab) để hệ thống tự nhả Key cho máy của bạn!";
 
     if (!hwid) {
       document.getElementById("missingBox").style.display = "block";
       document.getElementById("mainContent").style.display = "none";
     }
 
-    // SHA-256 thuần JS (chạy mọi nơi kể cả file:// lẫn https://)
     function sha256Pure(ascii) {
       function rightRotate(v, amount) { return (v >>> amount) | (v << (32 - amount)); }
       const mathPow = Math.pow, maxWord = mathPow(2, 32), lengthProperty = "length";
@@ -192,7 +208,8 @@
       return `VIP-${durToken}-${tag}-${sig}`;
     }
 
-    let player = null, timerId = null, watchedSec = 0, lastValidTime = 0, unlocked = false;
+    let player = null, timerId = null, watchedSec = 0, lastValidTime = 0;
+    let started = false, unlocked = false;
 
     const tagScript = document.createElement("script");
     tagScript.src = "https://www.youtube.com/iframe_api";
@@ -202,7 +219,7 @@
       if (!hwid) return;
       player = new YT.Player("player", {
         videoId: VIDEO_ID,
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+        playerVars: { rel: 0, modestbranding: 1, controls: 0, disablekb: 1, playsinline: 1 },
         events: {
           onReady: () => {
             const d = player.getDuration();
@@ -218,18 +235,66 @@
       });
     };
 
-    function startRickroll() {
-      document.getElementById("startOverlay").style.display = "none";
-      if (player && player.playVideo) {
+    function changeVolume(val) {
+      document.getElementById("lblVol").textContent = val + "%";
+      if (player && player.setVolume) {
         player.unMute();
-        player.setVolume(80);
-        player.playVideo();
+        player.setVolume(Number(val));
       }
-      if (!timerId) timerId = setInterval(tickCheck, 250);
     }
 
+    function startRickroll() {
+      started = true;
+      document.getElementById("startOverlay").style.display = "none";
+      document.getElementById("antiClickShield").style.display = "block";
+      setTroll("🎵 Đang nghe... Đừng chuyển tab hay Alt-Tab ra cửa sổ khác nhé!");
+      if (player && player.playVideo) {
+        player.unMute();
+        player.setVolume(Number(document.getElementById("volSlider").value));
+        player.playVideo();
+      }
+      if (!timerId) timerId = setInterval(tickCheck, 200);
+    }
+
+    function pauseForFocusLoss(reason) {
+      if (!started || unlocked) return;
+      if (player && player.pauseVideo) {
+        try { player.pauseVideo(); } catch (e) {}
+      }
+      document.getElementById("antiClickShield").style.display = "none";
+      document.getElementById("overlayTitle").textContent = "🚨 ĐÃ TẠM DỪNG VIDEO!";
+      document.getElementById("overlayDesc").textContent = reason;
+      document.getElementById("startBtn").textContent = "▶ BẤM ĐỂ TIẾP TỤC NGHE";
+      document.getElementById("startOverlay").style.display = "flex";
+      setTroll("⏸ Không tính giờ khi bạn rời khỏi cửa sổ này!");
+    }
+
+    // 1. Chống chuyển tab trình duyệt / thu nhỏ trình duyệt
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        pauseForFocusLoss("Bắt quả tang bạn vừa chuyển tab hoặc thu nhỏ trình duyệt! Hãy ở lại trang này để xem tiếp.");
+      }
+    });
+
+    // 2. Chống chuyển cửa sổ ứng dụng khác (Alt-Tab / click app khác)
+    window.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (!started || unlocked) return;
+        if (document.hidden || !document.hasFocus()) {
+          pauseForFocusLoss("Bắt quả tang bạn vừa Alt-Tab hoặc chuyển sang cửa sổ khác! Quay lại bấm tiếp tục để tính giờ.");
+        }
+      }, 80);
+    });
+
     function tickCheck() {
-      if (unlocked || !player || !player.getPlayerState) return;
+      if (unlocked || !started || !player || !player.getPlayerState) return;
+
+      // Kiểm tra liên tục xem cửa sổ có đang mất focus không
+      if (document.hidden || !document.hasFocus()) {
+        pauseForFocusLoss("Bạn đang không ở cửa sổ này! Hãy quay lại và bấm Tiếp tục để xem tiếp.");
+        return;
+      }
+
       const d = player.getDuration();
       if (is30d && d > 60) requiredSec = Math.floor(d - 2);
 
@@ -253,8 +318,6 @@
         }
         updateProgressUI();
         if (watchedSec >= requiredSec) unlockKey();
-      } else if (state === YT.PlayerState.PAUSED) {
-        setTroll("⏸ Đang tạm dừng! Bấm Play nghe tiếp mới tính giờ nha.");
       }
     }
 
@@ -276,7 +339,8 @@
       clearInterval(timerId);
       watchedSec = requiredSec;
       updateProgressUI();
-      setTroll("🎵 Cảm ơn quý khách đã nghe hết tâm huyết của Rick Astley!");
+      document.getElementById("antiClickShield").style.display = "none";
+      setTroll("🎵 Thanh toán thành công! Giờ bạn có thể Alt-Tab về phần mềm để dán Key.");
       const key = generateTimedKey();
       document.getElementById("finalKey").textContent = key;
       document.getElementById("resultBox").style.display = "block";
