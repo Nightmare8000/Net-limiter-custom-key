@@ -138,7 +138,7 @@
 
     const is30d = plan === "30d";
     const durToken = is30d ? "30D" : "7D";
-    let requiredSec = is30d ? 210 : 120;
+    let requiredSec = is30d ? 210 : 60;
 
     document.getElementById("lblHwid").textContent = hwid || "CHƯA CÓ";
     document.getElementById("lblPlan").innerHTML = is30d
@@ -147,7 +147,7 @@
 
     document.getElementById("overlayDesc").textContent = is30d
       ? "Gói 30 Ngày: Hãy xem hết trọn vẹn siêu phẩm này (không chuyển tab, không Alt-Tab) để nhận Key tự động!"
-      : "Gói 7 Ngày: Hãy nghe đủ 2 phút (không chuyển tab, không Alt-Tab) để hệ thống tự nhả Key cho máy của bạn!";
+      : "Gói 7 Ngày: Hãy nghe đủ 1 phút (không chuyển tab, không Alt-Tab) để hệ thống tự nhả Key cho máy của bạn!";
 
     if (!hwid) {
       document.getElementById("missingBox").style.display = "block";
