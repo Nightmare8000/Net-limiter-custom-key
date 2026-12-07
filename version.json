@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0.102",
+  "version": "2.0.0.110",
   "download_url": "https://github.com/Nightmare8000/Net-limiter-custom-key/releases/download/Tag_version/net_limiter_custom.exe",
   "notes": "- Giao diện 4 Tab hoàn toàn mới, nút Hướng dẫn nổi bật trên Top Bar.\n- Chống mở trùng dưới System Tray & đổi Icon riêng.\n- Nâng cấp Chế độ An toàn (50 KB, 6.0s, hồi 30s) + tùy chọn giữ TCP ACK/Heartbeat.\n- 2 thanh HUD Overlay riêng biệt, Profile Game & Check Update GitHub."
 }
